@@ -5,7 +5,12 @@ import { autenticar, limparCabecalhosInternos } from './middlewares/autenticacao
 import { autorizar } from './middlewares/autorizacao.js';
 import { removerPrefixo } from './middlewares/prefixo.js';
 import { registrarLogs, requisicaoId } from './middlewares/requisicao.js';
+<<<<<<< HEAD
 import { criarContas, criarRepositorio } from './contas.js';
+=======
+import { criarRepositorio } from './candidatos.js';
+import { criarContas } from './contas.js';
+>>>>>>> 062c213 (chore: sincroniza codigo do gateway)
 import { criarProxy } from './proxy.js';
 import { informacoes, saude, viva } from './saude.js';
 
@@ -31,8 +36,13 @@ export function criarApp(config, { verificarServico, repositorio = criarReposito
     app.use(autenticar(config)); // 401: quem é você?
     app.use(autorizar(config)); // 403: o seu perfil pode fazer isto?
   }
+<<<<<<< HEAD
   app.use(criarContas(config, repositorio)); // /auth/* e /usuarios
   app.use(criarProxy(config));
+=======
+  app.use(criarContas(config, repositorio)); // /auth/* e GET /usuarios
+  app.use(criarProxy(config)); // o resto vai para o microsserviço certo
+>>>>>>> 062c213 (chore: sincroniza codigo do gateway)
 
   app.use((_req, res) =>
     res.status(404).json({ statusCode: 404, message: 'Rota não encontrada no gateway' }),
@@ -49,4 +59,8 @@ export function criarApp(config, { verificarServico, repositorio = criarReposito
     res.status(500).json({ statusCode: 500, message: 'Erro interno no gateway' });
   });
   return app;
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> 062c213 (chore: sincroniza codigo do gateway)

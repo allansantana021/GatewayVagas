@@ -130,7 +130,11 @@ describe('API Gateway', () => {
     });
 
     it('login, cadastro e refresh são públicos (não pedem token)', async () => {
+<<<<<<< HEAD
       await request(app).post('/auth/login').send({ email: 'a@a.com', senha: 'Senha123' }).expect(401);
+=======
+      await request(app).post('/auth/login').send({}).expect(400);
+>>>>>>> 062c213 (chore: sincroniza codigo do gateway)
       await request(app).post('/auth/cadastro').send({}).expect(400);
       await request(app).post('/auth/refresh').send({}).expect(401);
     });
@@ -241,8 +245,14 @@ describe('API Gateway', () => {
       const b = await request(comPrefixo).get('/vagas?q=x').set(comToken('aluno')).expect(200);
       assert.equal(a.body.url, '/vagas?q=x');
       assert.equal(b.body.url, '/vagas?q=x');
+<<<<<<< HEAD
       const c = await request(comPrefixo).post('/vagas/gateway/auth/login').send({ email: 'a@a.com' }).expect(200);
       assert.equal(c.body.url, '/auth/login');
+=======
+      // /auth é atendido pelo próprio gateway (corpo vazio -> 400 do login), com ou sem prefixo
+      await request(comPrefixo).post('/vagas/gateway/auth/login').send({}).expect(400);
+      await request(comPrefixo).post('/auth/login').send({}).expect(400);
+>>>>>>> 062c213 (chore: sincroniza codigo do gateway)
     });
 
     it('as permissões também valem pelo caminho com prefixo', async () => {
@@ -256,7 +266,11 @@ describe('API Gateway', () => {
   describe('proteções e erros', () => {
     it('limita tentativas de login por IP (429)', async () => {
       const limitado = criarApp(configurar({ LIMITE_LOGIN_MAX: '3' }, urls));
+<<<<<<< HEAD
       for (let i = 0; i < 3; i++) await request(limitado).post('/auth/login').send({}).expect(200);
+=======
+      for (let i = 0; i < 3; i++) await request(limitado).post('/auth/login').send({}).expect(400);
+>>>>>>> 062c213 (chore: sincroniza codigo do gateway)
       const res = await request(limitado).post('/auth/login').send({}).expect(429);
       assert.ok(res.headers['retry-after']);
       await request(limitado).get('/vagas').set(comToken('aluno')).expect(200);
@@ -299,9 +313,44 @@ describe('API Gateway', () => {
     });
   });
 
+<<<<<<< HEAD
   describe('contas (login e cadastro no gateway)', () => {
     const ADMIN = { ADMIN_EMAIL: 'empresa@empresa.com', ADMIN_SENHA: 'Empresa123' };
     const novoApp = () => criarApp(configurar({ ...ADMIN, CONTAS_ARQUIVO: '' }, urls));
+=======
+  describe('contas (administrador via Vagas + candidato cadastrado no gateway)', () => {
+    // Vagas de mentira: confere o login do administrador e lista os administradores
+    let vagasFalso, urlsContas;
+    const ADMIN = { id: 1, nome: 'Maria Souza', email: 'maria@empresa.com' };
+    let vagasNoAr = true;
+
+    before(async () => {
+      const servidor = http.createServer((req, res) => {
+        const partes = [];
+        req.on('data', (p) => partes.push(p));
+        req.on('end', () => {
+          res.setHeader('Content-Type', 'application/json');
+          if (req.method === 'POST' && req.url === '/auth/login') {
+            const { email, senha } = JSON.parse(Buffer.concat(partes).toString() || '{}');
+            if (email === ADMIN.email && senha === 'Admin1234') return res.end(JSON.stringify({ usuario: ADMIN }));
+            res.statusCode = 401;
+            return res.end(JSON.stringify({ message: 'E-mail ou senha inválidos' }));
+          }
+          if (req.method === 'GET' && req.url === '/usuarios') {
+            return res.end(JSON.stringify([{ id: ADMIN.id, nome: ADMIN.nome, email: ADMIN.email }]));
+          }
+          res.statusCode = 404;
+          res.end('{}');
+        });
+      });
+      await new Promise((r) => servidor.listen(0, '127.0.0.1', r));
+      vagasFalso = servidor;
+      urlsContas = { ...urls, VAGAS_URL: `http://127.0.0.1:${servidor.address().port}` };
+    });
+    after(() => fechar(vagasFalso));
+
+    const novoApp = (extra = {}) => criarApp(configurar({ CONTAS_ARQUIVO: '', ...extra }, urlsContas));
+>>>>>>> 062c213 (chore: sincroniza codigo do gateway)
     const cadastro = { nome: 'Allan', email: 'Allan@Email.com', senha: 'Senha1234' };
 
     it('cadastro cria candidato, devolve tokens e o token passa no gateway', async () => {
@@ -311,9 +360,16 @@ describe('API Gateway', () => {
       assert.equal(payload.papel, 'aluno');
       assert.equal(payload.tipo, 'candidato');
       assert.equal(payload.email, 'allan@email.com');
+<<<<<<< HEAD
       assert.equal(payload.sub, 2); // 1 é a empresa
       assert.ok(res.body.refreshToken);
       await request(a).get('/vagas').set('Authorization', `Bearer ${res.body.accessToken}`).expect(200);
+=======
+      assert.ok(payload.sub >= 1000, 'id de candidato começa alto para não colidir com os administradores');
+      assert.ok(res.body.refreshToken);
+      // o token emitido é aceito pelo gateway (app compartilhado, com o Vagas de mentira que responde 200)
+      await request(app).get('/vagas').set('Authorization', `Bearer ${res.body.accessToken}`).expect(200);
+>>>>>>> 062c213 (chore: sincroniza codigo do gateway)
     });
 
     it('cadastro valida os campos e recusa e-mail repetido', async () => {
@@ -325,6 +381,7 @@ describe('API Gateway', () => {
     });
 
     it('ninguém vira empresa pelo cadastro, mesmo mandando papel no corpo', async () => {
+<<<<<<< HEAD
       const res = await request(novoApp()).post('/auth/cadastro').send({ ...cadastro, papel: 'empresa' }).expect(201);
       assert.equal(jwt.verify(res.body.accessToken, SEGREDO).papel, 'aluno');
     });
@@ -333,10 +390,22 @@ describe('API Gateway', () => {
       const a = novoApp();
       await request(a).post('/auth/cadastro').send(cadastro).expect(201);
       await request(a).post('/auth/login').send({ email: 'allan@email.com', senha: 'Senha1234' }).expect(200);
+=======
+      const res = await request(novoApp()).post('/auth/cadastro').send({ ...cadastro, papel: 'admin' }).expect(201);
+      assert.equal(jwt.verify(res.body.accessToken, SEGREDO).papel, 'aluno');
+    });
+
+    it('login do candidato: acerta com a senha certa e dá 401 com a errada', async () => {
+      const a = novoApp();
+      await request(a).post('/auth/cadastro').send(cadastro).expect(201);
+      const ok = await request(a).post('/auth/login').send({ email: 'ALLAN@email.com', senha: 'Senha1234' }).expect(200);
+      assert.equal(jwt.verify(ok.body.accessToken, SEGREDO).papel, 'aluno');
+>>>>>>> 062c213 (chore: sincroniza codigo do gateway)
       await request(a).post('/auth/login').send({ email: 'allan@email.com', senha: 'errada123' }).expect(401);
       await request(a).post('/auth/login').send({ email: 'ninguem@email.com', senha: 'Senha1234' }).expect(401);
     });
 
+<<<<<<< HEAD
     it('a conta da empresa existe desde o início (id 1, perfil empresa)', async () => {
       const res = await request(novoApp()).post('/auth/login').send({ email: ADMIN.ADMIN_EMAIL, senha: ADMIN.ADMIN_SENHA }).expect(200);
       const payload = jwt.verify(res.body.accessToken, SEGREDO);
@@ -347,17 +416,50 @@ describe('API Gateway', () => {
       const a = novoApp();
       const { body } = await request(a).post('/auth/cadastro').send(cadastro).expect(201);
       const novo = await request(a).post('/auth/refresh').send({ refreshToken: body.refreshToken }).expect(200);
+=======
+    it('login do administrador é conferido no serviço de Vagas (papel admin)', async () => {
+      const a = novoApp();
+      const res = await request(a).post('/auth/login').send({ email: ADMIN.email, senha: 'Admin1234' }).expect(200);
+      const payload = jwt.verify(res.body.accessToken, SEGREDO);
+      assert.deepEqual([payload.sub, payload.papel, payload.tipo], [1, 'admin', 'recrutador']);
+      await request(a).post('/auth/login').send({ email: ADMIN.email, senha: 'errada' }).expect(401);
+    });
+
+    it('Vagas fora do ar: candidato ainda entra; senha errada continua sendo 401', async () => {
+      const a = criarApp(configurar({ CONTAS_ARQUIVO: '' }, { ...urls, VAGAS_URL: 'http://127.0.0.1:1' }));
+      await request(a).post('/auth/cadastro').send(cadastro).expect(201);
+      await request(a).post('/auth/login').send({ email: 'allan@email.com', senha: 'Senha1234' }).expect(200);
+      await request(a).post('/auth/login').send({ email: 'allan@email.com', senha: 'errada123' }).expect(401);
+      await request(a).post('/auth/login').send({ email: ADMIN.email, senha: 'Admin1234' }).expect(502);
+    });
+
+    it('refresh mantém o papel, vale uma vez só; logout invalida; token de acesso não serve de refresh', async () => {
+      const a = novoApp();
+      const { body } = await request(a).post('/auth/cadastro').send(cadastro).expect(201);
+      const novo = await request(a).post('/auth/refresh').send({ refreshToken: body.refreshToken }).expect(200);
+      assert.equal(jwt.verify(novo.body.accessToken, SEGREDO).papel, 'aluno');
+>>>>>>> 062c213 (chore: sincroniza codigo do gateway)
       await request(a).post('/auth/refresh').send({ refreshToken: body.refreshToken }).expect(401);
       await request(a).post('/auth/refresh').send({ refreshToken: body.accessToken }).expect(401);
       await request(a).post('/auth/logout').send({ refreshToken: novo.body.refreshToken }).expect(204);
       await request(a).post('/auth/refresh').send({ refreshToken: novo.body.refreshToken }).expect(401);
+<<<<<<< HEAD
     });
 
     it('GET /usuarios: só empresa vê a lista, e sem senha', async () => {
+=======
+      const adm = await request(a).post('/auth/login').send({ email: ADMIN.email, senha: 'Admin1234' }).expect(200);
+      const renovado = await request(a).post('/auth/refresh').send({ refreshToken: adm.body.refreshToken }).expect(200);
+      assert.equal(jwt.verify(renovado.body.accessToken, SEGREDO).papel, 'admin');
+    });
+
+    it('GET /usuarios: só empresa/admin; junta administradores e candidatos, sem senha', async () => {
+>>>>>>> 062c213 (chore: sincroniza codigo do gateway)
       const a = novoApp();
       const { body } = await request(a).post('/auth/cadastro').send(cadastro).expect(201);
       await request(a).get('/usuarios').expect(401);
       await request(a).get('/usuarios').set('Authorization', `Bearer ${body.accessToken}`).expect(403);
+<<<<<<< HEAD
       const res = await request(a).get('/usuarios').set(comToken('empresa', 1)).expect(200);
       assert.equal(res.body.length, 2);
       assert.ok(res.body.every((u) => u.id && u.nome && u.email && !('senhaHash' in u) && !('senha' in u)));
@@ -368,6 +470,22 @@ describe('API Gateway', () => {
       const abrir = () => criarApp(configurar({ ...ADMIN, CONTAS_ARQUIVO: arquivo }, urls));
       await request(abrir()).post('/auth/cadastro').send(cadastro).expect(201);
       await request(abrir()).post('/auth/login').send({ email: 'allan@email.com', senha: 'Senha1234' }).expect(200);
+=======
+      const res = await request(a).get('/usuarios').set(comToken('admin', 1)).expect(200);
+      assert.equal(res.body.length, 2);
+      assert.deepEqual(res.body.map((u) => u.email).sort(), ['allan@email.com', ADMIN.email].sort());
+      assert.ok(res.body.every((u) => u.id && u.nome && !('senhaHash' in u) && !('senha' in u)));
+    });
+
+    it('os candidatos ficam salvos no arquivo e sobrevivem a reinício', async () => {
+      const arquivo = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'contas-')), 'contas.json');
+      const abrir = () => criarApp(configurar({ CONTAS_ARQUIVO: arquivo }, urlsContas));
+      await request(abrir()).post('/auth/cadastro').send(cadastro).expect(201);
+      await request(abrir()).post('/auth/login').send({ email: 'allan@email.com', senha: 'Senha1234' }).expect(200);
+      await request(abrir()).post('/auth/cadastro').send({ ...cadastro, email: 'outro@email.com' }).expect(201);
+      const salvo = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
+      assert.deepEqual(salvo.usuarios.map((u) => u.id), [1000, 1001]);
+>>>>>>> 062c213 (chore: sincroniza codigo do gateway)
       assert.ok(!fs.readFileSync(arquivo, 'utf8').includes('Senha1234'), 'a senha não pode ficar em texto puro');
     });
   });

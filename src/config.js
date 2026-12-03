@@ -19,12 +19,19 @@ export function carregarConfig(env = process.env) {
       vagas: semBarraFinal(env.VAGAS_URL),
       candidaturas: semBarraFinal(env.CANDIDATURAS_URL),
     },
+<<<<<<< HEAD
     // Contas (login/cadastro) guardadas pelo próprio gateway
     contas: {
       arquivo: env.CONTAS_ARQUIVO ?? './dados/contas.json', // vazio = só em memória
       adminEmail: env.ADMIN_EMAIL,
       adminSenha: env.ADMIN_SENHA,
       adminNome: env.ADMIN_NOME ?? 'Empresa',
+=======
+    // Candidatos cadastrados pelo site (administradores ficam na tabela "usuario" do Vagas)
+    contas: {
+      arquivo: env.CONTAS_ARQUIVO ?? './dados/contas.json', // vazio = só em memória
+      idInicial: Number(env.CANDIDATO_ID_INICIAL ?? 1000), // evita colidir com os ids dos administradores
+>>>>>>> 062c213 (chore: sincroniza codigo do gateway)
       acessoSeg: Number(env.ACESSO_SEG ?? 3600),
       refreshSeg: Number(env.REFRESH_SEG ?? 7 * 24 * 3600),
     },
