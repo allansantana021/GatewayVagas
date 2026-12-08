@@ -1,83 +1,148 @@
-// Pipeline do gateway: testes -> imagem Docker -> deploy.
-// Funciona em Jenkins Linux (sh) e Windows (bat). O Jenkins precisa conseguir executar "docker".
-
-def executar(String comando) {
-    if (isUnix()) {
-        sh comando
-    } else {
-        bat comando
-    }
-}
-
 pipeline {
     agent any
 
     options {
-        timestamps()
+        skipDefaultCheckout(true)
         disableConcurrentBuilds()
-        buildDiscarder(logRotator(numToKeepStr: '10'))
+        timestamps()
     }
 
     environment {
-        IMAGEM = 'api-gateway'
+        APP_NAME = 'vagas-gateway'
     }
 
     stages {
-        stage('Checkout') {
+
+        stage('Checkout GitHub') {
             steps {
-                checkout scm
+                checkout([
+                    $class: 'GitSCM',
+                    branches: [[name: '*/main']],
+                    userRemoteConfigs: [[
+                        url: 'https://github.com/allansantana021/GatewayVagas'
+                    ]]
+                ])
             }
         }
 
-        // Os testes rodam dentro do Docker (estágio "test"): se algum falhar, o build falha.
-        stage('Testes') {
+        stage('Fetch Secrets - Infisical') {
             steps {
-                script {
-                    executar("docker build --target test -t ${IMAGEM}:test .")
-                }
-            }
-        }
-
-        stage('Build da imagem') {
-            steps {
-                script {
-                    executar("docker build --target runtime -t ${IMAGEM}:${env.BUILD_NUMBER} -t ${IMAGEM}:latest .")
-                }
-            }
-        }
-
-        stage('Deploy') {
-            when {
-                expression { env.BRANCH_NAME == null || env.BRANCH_NAME == 'main' }
-            }
-            steps {
-                // Crie estas credenciais (tipo "Secret text") no Jenkins:
-                //   gateway-jwt-secret, gateway-admin-senha, gateway-vagas-url, gateway-candidaturas-url
                 withCredentials([
-                    string(credentialsId: 'gateway-jwt-secret', variable: 'JWT_SECRET'),
-                    string(credentialsId: 'gateway-admin-senha', variable: 'ADMIN_SENHA'),
-                    string(credentialsId: 'gateway-vagas-url', variable: 'VAGAS_URL'),
-                    string(credentialsId: 'gateway-candidaturas-url', variable: 'CANDIDATURAS_URL')
+                    string(
+                        credentialsId: 'tokenfelipecandidaturas',
+                        variable: 'INFISICAL_TOKEN'
+                    )
                 ]) {
-                    script {
-                        executar('docker compose -p gateway up -d --build')
-                    }
+                        sh '''
+                            set +x
+                            set -eu
+                            umask 077
+                            rm -f .env
+
+                            npx -y @infisical/cli export \
+                                --env="dev" \
+                                --path="/vagas" \
+                                --token="$INFISICAL_TOKEN" \
+                                > .env
+
+                            test -s .env || { echo "ERRO: .env vazio."; exit 1; }
+
+                            echo "Variáveis carregadas:"
+                            cut -d= -f1 .env
+                        '''
                 }
+            }
+        }
+
+        stage('Validar Docker Compose') {
+            steps {
+                sh '''
+                    set -eu
+
+                    docker compose config --quiet
+
+                    echo "Docker Compose validado."
+                '''
+            }
+        }
+
+        stage('Construir Imagem Docker') {
+            steps {
+                sh '''
+                    set -eu
+
+                    docker compose build
+
+                    echo "Imagem Docker construída."
+                '''
+            }
+        }
+
+        stage('Deploy Docker') {
+            steps {
+                sh '''
+                    set -eu
+
+                    docker compose up -d --no-build \
+                        --force-recreate
+
+                    echo "Deploy executado."
+                '''
+            }
+        }
+
+        stage('Verificar Container') {
+            steps {
+                sh '''
+                    set -eu
+
+                    echo "Verificando container..."
+
+                    sleep 10
+
+                    RUNNING=$(docker inspect \
+                        --format '{{.State.Running}}' \
+                        "$APP_NAME")
+
+                    if [ "$RUNNING" != "true" ]; then
+                        echo "ERRO: Container não está rodando."
+
+                        docker compose logs --tail=50 \
+                            "$APP_NAME" || true
+
+                        exit 1
+                    fi
+
+                    echo "Container em execução."
+                    docker compose ps
+
+                    echo "Versão do Node.js no container:"
+                    docker exec "$APP_NAME" node -v
+                '''
             }
         }
     }
 
     post {
+
         success {
-            echo 'Pipeline concluído. Gateway na porta 7531.'
+            echo '''
+            ====================================
+             VAGAS GATEWAY
+             DEPLOY EXECUTADO COM SUCESSO
+             PORTA: 7531
+            ====================================
+            '''
         }
+
         failure {
-            echo 'Pipeline falhou: veja o estágio marcado em vermelho no log.'
+            echo '''
+            ====================================
+             HEMOVIDA GATEWAY
+             FALHA NA EXECUÇÃO DO PIPELINE
+            ====================================
+            '''
         }
-        always {
-            script {
-                executar('docker image prune -f')
-            }
-        }
+
     }
 }

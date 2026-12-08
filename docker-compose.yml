@@ -1,24 +1,19 @@
-# Sobe só o gateway. Os endereços dos microsserviços e o segredo vêm do arquivo ".env".
-#   docker compose up -d --build
 services:
-  gateway:
+  vagas-gateway:
     build:
       context: .
-      target: runtime
-    image: api-gateway:latest
-    restart: unless-stopped
-    environment:
-      PORT: "7531"
-      GATEWAY_PREFIXO: ${GATEWAY_PREFIXO:-/vagas/gateway}
-      VAGAS_URL: ${VAGAS_URL:?Defina VAGAS_URL no .env}
-      CANDIDATURAS_URL: ${CANDIDATURAS_URL:-}
-      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no .env}
-      CONTAS_ARQUIVO: /data/contas.json
-      CORS_ORIGENS: ${CORS_ORIGENS:-http://localhost:5173}
-    volumes:
-      - gateway-dados:/data # as contas sobrevivem a novo deploy
+      dockerfile: Dockerfile
+
+    image: vagas-gateway:latest
+
+    container_name: vagas-gateway
+
     ports:
       - "7531:7531"
 
-volumes:
-  gateway-dados:
+    env_file:
+      - .env
+
+    environment:
+      NODE_ENV: production
+      PORT: "7531"
