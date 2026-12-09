@@ -28,7 +28,7 @@ export function carregarConfig(env = process.env) {
     },
     jwtSecret: env.JWT_SECRET,
     validarJwt: (env.GATEWAY_VALIDAR_JWT ?? 'true') !== 'false',
-    corsOrigens: (env.CORS_ORIGENS ?? 'http://localhost:5173')
+    corsOrigens: (env.CORS_ORIGENS ?? 'http://academico3.rj.senac.br/vagas/')
       .split(',')
       .map((o) => o.trim())
       .filter(Boolean),
