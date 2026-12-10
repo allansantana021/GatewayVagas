@@ -29,7 +29,7 @@ pipeline {
             steps {
                 withCredentials([
                     string(
-                        credentialsId: 'tokenfelipecandidaturas',
+                        credentialsId: 'tokenallanvaga',
                         variable: 'INFISICAL_TOKEN'
                     )
                 ]) {
@@ -42,6 +42,7 @@ pipeline {
                             npx -y @infisical/cli export \
                                 --env="dev" \
                                 --path="/vagas" \
+                                --projectId="6c6adc4f-2d33-438f-a655-a22797893476" \
                                 --token="$INFISICAL_TOKEN" \
                                 > .env
 
